@@ -26,7 +26,7 @@ int main(){
 
     idevice_t device = NULL;
 
-    error = idevice_new_with_options(&device, udid, IDEVICE_LOOKUP_NETWORK);
+    error = idevice_new_with_options(&device, udid, IDEVICE_LOOKUP_USBMUX);
     if (error != IDEVICE_E_SUCCESS) {
         printf("failed to create new device: %d\n", error); 
         return 1;
