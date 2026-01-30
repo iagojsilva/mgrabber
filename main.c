@@ -79,6 +79,17 @@ void create_screenshot_client() {
     }
 }
 
+void save_img_to_file(const char *filename, size_t imgsize, char *imgdata) {
+    FILE *f = fopen(filename, "wb");
+    if (f) {
+        if (fwrite(imgdata, 1, (size_t)imgsize, f) == (size_t)imgsize) {
+            printf("INFO: Screenshot saved to %s\n", filename);
+        }
+    } else {
+        printf("ERROR: Could not open file");
+    }
+}
+
 int main(int argc, char **argv){
     char *program_name = argv[0];
     if (argc != 2) {
@@ -106,20 +117,16 @@ int main(int argc, char **argv){
     create_screenshot_client();
 
     char *imgdata = NULL;
-    uint64_t imgsize = 69;
+    uint64_t imgsize;
     screenshotr_error_t take_screenshot_error;
     take_screenshot_error = screenshotr_take_screenshot(screenshot_client, &imgdata, &imgsize);
     if (take_screenshot_error != SCREENSHOTR_E_SUCCESS) {
         printf("failed to take screenshot: %d\n", take_screenshot_error);
         return 1;
     }
+
     const char *filename = "screenshot.png";
-    FILE *f = fopen(filename, "wb");
-    if (f) {
-        if (fwrite(imgdata, 1, (size_t)imgsize, f) == (size_t)imgsize) {
-            printf("INFO: Screenshot saved to %s\n", filename);
-        } 
-    }
+    save_img_to_file(filename, (size_t)imgsize, imgdata);
 
     lockdownd_client_free(lockdownd_client);
     lockdownd_service_descriptor_free(lockdownd_service);
