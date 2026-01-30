@@ -20,7 +20,7 @@ CommandType get_command_type(char *command) {
 }
 
 void PRINT_CLI_HELP(char *program_name) {
-    printf("ERROR: Expected at least one command\nAvailable Commands\n - screenshot\n\nUSAGE: %s screenshot\n", program_name);
+    printf("Available Commands\n - screenshot\n\nUSAGE: %s screenshot\n", program_name);
 }
 
 // Globals
@@ -28,6 +28,11 @@ idevice_t device = NULL;
 lockdownd_client_t lockdownd_client = NULL;
 lockdownd_service_descriptor_t lockdownd_service = NULL;
 screenshotr_client_t screenshot_client = NULL;
+
+// Screenshot Variables
+char *imgdata;
+uint64_t imgsize;
+const char *filename = "screenshot.png";
 
 
 void get_first_device() {
@@ -79,15 +84,31 @@ void create_screenshot_client() {
     }
 }
 
-void save_img_to_file(const char *filename, size_t imgsize, char *imgdata) {
+void save_img_to_file(const char *filename) {
     FILE *f = fopen(filename, "wb");
     if (f) {
-        if (fwrite(imgdata, 1, (size_t)imgsize, f) == (size_t)imgsize) {
+        size_t written = fwrite(imgdata, 1, (size_t)imgsize, f);
+        if (written == imgsize) {
             printf("INFO: Screenshot saved to %s\n", filename);
+        } else {
+            printf("ERROR: Written data does not match imgsize. written: %lu, imgsize: %lu\n", written, imgsize);
         }
     } else {
         printf("ERROR: Could not open file");
     }
+    fclose(f);
+}
+
+void take_screenshot() {
+    screenshotr_error_t take_screenshot_error;
+    take_screenshot_error = screenshotr_take_screenshot(screenshot_client, &imgdata, &imgsize);
+    if (take_screenshot_error != SCREENSHOTR_E_SUCCESS) {
+        screenshotr_client_free(screenshot_client);
+        printf("ERROR: failed to take screenshot: %d\n", take_screenshot_error);
+        exit(1);
+    }
+
+    save_img_to_file(filename);
 }
 
 int main(int argc, char **argv){
@@ -97,40 +118,33 @@ int main(int argc, char **argv){
         exit(1);
     }
 
-    const char *version = libimobiledevice_version();
-    printf("INFO: using libimobiledevice %s\n", version);
+    char *raw_command = argv[1];
+    CommandType command = get_command_type(raw_command);
 
-   char *raw_command = "screenshot";
-   CommandType command = get_command_type(raw_command);
-
-   switch (command) {
-       case SCREENSHOT_CMD_CODE:
-           printf("INFO: Taking a screenshot\n");
-           break;
-       case NOT_FOUND_CMD_CODE:
-           printf("ERROR: Could not find command\n");
-           PRINT_CLI_HELP(program_name);
-   }
-
-    get_first_device();
-    init_lockdownd();
-    create_screenshot_client();
-
-    char *imgdata = NULL;
-    uint64_t imgsize;
-    screenshotr_error_t take_screenshot_error;
-    take_screenshot_error = screenshotr_take_screenshot(screenshot_client, &imgdata, &imgsize);
-    if (take_screenshot_error != SCREENSHOTR_E_SUCCESS) {
-        printf("failed to take screenshot: %d\n", take_screenshot_error);
-        return 1;
+    if (command != NOT_FOUND_CMD_CODE) {
+        const char *version = libimobiledevice_version();
+        printf("INFO: using libimobiledevice %s\n", version);
     }
 
-    const char *filename = "screenshot.png";
-    save_img_to_file(filename, (size_t)imgsize, imgdata);
+    switch (command) {
+        case SCREENSHOT_CMD_CODE:
+            printf("INFO: Taking a screenshot\n");
 
-    lockdownd_client_free(lockdownd_client);
-    lockdownd_service_descriptor_free(lockdownd_service);
-    idevice_free(device);
+            get_first_device();
+            init_lockdownd();
+            create_screenshot_client();
+            take_screenshot();
+
+            free(imgdata);
+            idevice_free(device);
+            lockdownd_client_free(lockdownd_client);
+            lockdownd_service_descriptor_free(lockdownd_service);
+            screenshotr_client_free(screenshot_client);
+            break;
+        case NOT_FOUND_CMD_CODE:
+            printf("ERROR: Could not find command: %s\n", raw_command);
+            PRINT_CLI_HELP(program_name);
+    }
     return 0;
 }
 
