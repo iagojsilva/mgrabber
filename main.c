@@ -23,9 +23,11 @@ void PRINT_CLI_HELP(char *program_name) {
     printf("ERROR: Expected at least one command\nAvailable Commands\n - screenshot\n\nUSAGE: %s screenshot\n", program_name);
 }
 
+// Globals
+idevice_t device = NULL;
 lockdownd_client_t lockdownd_client = NULL;
 lockdownd_service_descriptor_t lockdownd_service = NULL;
-idevice_t device = NULL;
+screenshotr_client_t screenshot_client = NULL;
 
 
 void get_first_device() {
@@ -68,6 +70,15 @@ void init_lockdownd() {
     }
 }
 
+void create_screenshot_client() {
+    screenshotr_error_t screenshot_error;
+    screenshot_error = screenshotr_client_new(device, lockdownd_service, &screenshot_client);
+    if (screenshot_error != SCREENSHOTR_E_SUCCESS) {
+        printf("ERROR: failed to create screenshot client: %d\n", screenshot_error);
+        exit(1);
+    }
+}
+
 int main(int argc, char **argv){
     char *program_name = argv[0];
     if (argc != 2) {
@@ -92,21 +103,14 @@ int main(int argc, char **argv){
 
     get_first_device();
     init_lockdownd();
-
-
-    screenshotr_client_t screenshot_client = NULL;
-    screenshotr_error_t screenshot_error;
-    screenshot_error = screenshotr_client_new(device, lockdownd_service, &screenshot_client);
-    if (screenshot_error != SCREENSHOTR_E_SUCCESS) {
-        printf("failed to create screenshot client: %d\n", screenshot_error); 
-        return 1;
-    }
+    create_screenshot_client();
 
     char *imgdata = NULL;
     uint64_t imgsize = 69;
-    screenshot_error = screenshotr_take_screenshot(screenshot_client, &imgdata, &imgsize);
-    if (screenshot_error != SCREENSHOTR_E_SUCCESS) {
-        printf("failed to take screenshot: %d\n", screenshot_error); 
+    screenshotr_error_t take_screenshot_error;
+    take_screenshot_error = screenshotr_take_screenshot(screenshot_client, &imgdata, &imgsize);
+    if (take_screenshot_error != SCREENSHOTR_E_SUCCESS) {
+        printf("failed to take screenshot: %d\n", take_screenshot_error);
         return 1;
     }
     const char *filename = "screenshot.png";
